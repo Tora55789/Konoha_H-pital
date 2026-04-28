@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hôpital de Konoha - Medical Command & Control</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --konoha-red: #ef4444;
+            --konoha-accent: #fbbf24;
+            --bg-dark: #020617;
+            --surface-glass: rgba(15, 23, 42, 0.9);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #cbd5e1;
+            --glass-blur: blur(25px);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        html, body { background: transparent !important; margin: 0; padding: 0; width: 100%; height: 100%; }
+        body { font-family: 'Inter', sans-serif; color: var(--text-main); display: flex; overflow: hidden; }
+
+        #fond-interactif { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -10; background: #050101; background-image: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(239, 68, 68, 0.25) 0%, transparent 60%); }
+        .bg-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at center, transparent 20%, rgba(2, 6, 23, 0.6) 100%); z-index: -5; pointer-events: none; }
+
+        .sidebar { width: 280px; background: var(--surface-glass); backdrop-filter: var(--glass-blur); border-right: 1px solid var(--border-color); padding: 2rem 1.2rem; position: fixed; height: 100vh; z-index: 100; display: flex; flex-direction: column; overflow-y: auto; }
+        .logo { display: flex; align-items: center; gap: 1rem; font-family: 'Oswald', sans-serif; font-size: 1.5rem; color: var(--konoha-accent); margin-bottom: 2.5rem; text-transform: uppercase; letter-spacing: 2px; cursor: pointer; }
+        .logo i { font-size: 2.2rem; color: var(--konoha-red); filter: drop-shadow(0 0 10px var(--konoha-red)); }
+        
+        .nav-label { font-size: 0.7rem; color: var(--konoha-red); font-weight: 800; text-transform: uppercase; letter-spacing: 2px; margin: 1.5rem 0 0.5rem 0.5rem; opacity: 0.7; }
+        .menu-item { padding: 0.9rem 1.1rem; border-radius: 12px; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 1rem; font-weight: 500; color: var(--text-muted); font-size: 0.85rem; border: 1px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: rgba(239, 68, 68, 0.15); color: var(--konoha-red); border-color: rgba(239, 68, 68, 0.3); transform: translateX(5px); }
+
+        .main-content { margin-left: 280px; padding: 3rem 4rem; width: calc(100% - 280px); position: relative; z-index: 10; height: 100vh; overflow-y: auto; scroll-behavior: smooth; }
+
+        .glass-card { background: var(--surface-glass); backdrop-filter: var(--glass-blur); padding: 2.5rem; border-radius: 20px; border: 1px solid var(--border-color); margin-bottom: 2rem; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+        h1, h2, h3 { font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+        
+        input, select, textarea { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); padding: 1rem; border-radius: 10px; color: #fff; font-family: inherit; margin-bottom: 1.2rem; transition: var(--transition); }
+        input:focus { border-color: var(--konoha-red); outline: none; background: rgba(239, 68, 68, 0.05); }
+
+        .btn-action { background: var(--konoha-red); color: #fff; border: none; padding: 0.8rem 1.5rem; border-radius: 8px; font-weight: 700; cursor: pointer; transition: var(--transition); text-transform: uppercase; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .btn-action:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
+
+        table { width: 100%; border-collapse: separate; border-spacing: 0 10px; min-width: 1000px; }
+        th, td { padding: 1.5rem; text-align: left; background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-color); font-size: 0.95rem; }
+        th { color: var(--konoha-red); text-transform: uppercase; font-size: 0.85rem; font-weight: 800; letter-spacing: 2px; background: transparent; border-bottom: 2px solid var(--konoha-red); }
+        td:first-child { border-radius: 15px 0 0 15px; }
+        td:last-child { border-radius: 0 15px 15px 0; text-align: center; }
+
+        .rank-container { margin-bottom: 2rem; }
+        .rank-header { background: #450a0a; color: #fff; padding: 12px; text-align: center; font-family: 'Oswald', sans-serif; text-transform: uppercase; font-weight: bold; font-size: 1.1rem; letter-spacing: 2px; border: 1px solid rgba(255,255,255,0.1); }
+        .rank-content { background: rgba(253, 224, 71, 0.05); border: 1px solid rgba(255,255,255,0.05); padding: 1.5rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+        .rank-member { background: rgba(255,255,255,0.9); color: #111; padding: 8px 20px; border: 1px solid #ccc; font-family: 'Georgia', serif; font-style: italic; font-weight: 500; font-size: 0.9rem; position: relative; }
+        .rank-member:hover .delete-member { display: flex; }
+        .delete-member { position: absolute; top: -10px; right: -10px; background: var(--konoha-red); color: #fff; width: 20px; height: 20px; border-radius: 50%; font-size: 0.6rem; display: none; align-items: center; justify-content: center; cursor: pointer; z-index: 5; }
+
+        .multiselect-container { position: relative; margin-bottom: 1.2rem; }
+        .multiselect-header { background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); padding: 1rem; border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .multiselect-options { position: absolute; top: 110%; left: 0; width: 100%; background: var(--surface-glass); border: 1px solid var(--border-color); border-radius: 10px; padding: 1rem; display: none; z-index: 50; grid-template-columns: 1fr 1fr; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .multiselect-options.active { display: grid; }
+        .multiselect-option { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.9rem; }
+        .multiselect-option input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+
+        .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 2rem; }
+        .doc-item { background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; position: relative; transition: var(--transition); cursor: pointer; }
+        .doc-item:hover { transform: translateY(-5px); border-color: var(--konoha-red); }
+        .doc-img { width: 100%; height: 200px; object-fit: cover; background: #000; }
+        .doc-info { padding: 1.5rem; }
+
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); backdrop-filter: blur(10px); z-index: 1000; display: none; justify-content: center; align-items: center; padding: 20px; }
+        .modal.active { display: flex; }
+        .modal-content { background: var(--surface-glass); border: 1px solid var(--border-color); border-radius: 24px; padding: 3rem; width: 100%; max-width: 800px; max-height: 90vh; overflow-y: auto; position: relative; }
+        .close-modal { position: absolute; top: 20px; right: 20px; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+
+        .admin-only { display: none; }
+        .section { display: none; animation: slideIn 0.4s ease-out; }
+        .section.active { display: block; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--konoha-accent); color: #000; padding: 1rem 2rem; border-radius: 50px; font-weight: 800; transition: 0.5s; z-index: 2000; }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+        .sang-card-accordion { margin-bottom: 1.5rem; overflow: hidden; transition: var(--transition); border: 1px solid var(--border-color); border-radius: 15px; background: rgba(255,255,255,0.05); }
+        .sang-card-header { padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; cursor: pointer; background: rgba(239, 68, 68, 0.05); transition: var(--transition); }
+        .sang-card-header:hover { background: rgba(239, 68, 68, 0.1); }
+        .sang-card-header .sang-type { font-size: 1.8rem; font-weight: 800; color: var(--konoha-accent); }
+        .sang-card-header .sang-qty { font-size: 1.5rem; font-weight: 700; }
+        .sang-card-body { max-height: 0; transition: max-height 0.5s ease-out; background: rgba(0,0,0,0.2); }
+        .sang-card-body.active { max-height: 500px; }
+        .accordion-icon { transition: transform 0.3s; }
+        .accordion-icon.active { transform: rotate(180deg); }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="fond-interactif"></div>
+    <div class="bg-overlay"></div>
+
+    <nav class="sidebar">
+        <div class="logo" onclick="showSection('accueil', this)"><i class="fa-solid fa-leaf"></i> <span>Konoha Med</span></div>
+        
+        <div class="nav-label">Commandement Central</div>
+        <div class="menu-item active" onclick="showSection('accueil', this)"><i class="fa-solid fa-house"></i> Dashboard</div>
+        <div class="menu-item" onclick="showSection('hierarchie', this)"><i class="fa-solid fa-sitemap"></i> Hiérarchie & Staff</div>
+        
+        <div class="nav-label">Opérations Cliniques</div>
+        <div class="menu-item" onclick="showSection('recensement', this)"><i class="fa-solid fa-clipboard-user"></i> Admission (Recensement)</div>
+        <div class="menu-item" onclick="showSection('bilan', this)"><i class="fa-solid fa-notes-medical"></i> Bilan de Santé Global</div>
+        <div class="menu-item" onclick="showSection('database', this)"><i class="fa-solid fa-database"></i> Archives Centrales (BDD)</div>
+        
+        <div class="nav-label">Logistique & Fluides</div>
+        <div class="menu-item" onclick="showSection('sang', this)"><i class="fa-solid fa-droplet"></i> Banque de Sang</div>
+        <div class="menu-item" onclick="showSection('inventaire', this)"><i class="fa-solid fa-boxes-stacked"></i> Gestion des Stocks</div>
+        
+        <div class="nav-label">Bibliothèque & Savoir</div>
+        <div class="menu-item" onclick="showSection('documents', this)"><i class="fa-solid fa-book-medical"></i> Documentation Médicale</div>
+        
+        <div class="nav-label">Support</div>
+        <div class="menu-item" onclick="showSection('hrp', this)"><i class="fa-solid fa-comments"></i> Canal Admin HRP</div>
+
+        <div style="margin-top: auto; padding-top: 2rem;">
+            <button class="btn-action" style="width:100%; background: rgba(255,255,255,0.05);" onclick="handleAuth()"><i class="fa-solid fa-lock" id="auth-icon"></i> <span id="auth-text">Administration</span></button>
+        </div>
+    </nav>
+
+    <div class="main-content">
+        <!-- ACCUEIL -->
+        <div id="accueil" class="section active">
+            <div style="height: 80vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+                <h1 style="font-size: 5rem; margin-bottom: 0.5rem; text-shadow: 0 0 30px rgba(239,68,68,0.5);">HÔPITAL DE KONOHA</h1>
+                <p style="color: var(--konoha-accent); letter-spacing: 10px; font-weight: 800; font-size: 1.1rem;">SYSTÈME MÉDICAL CENTRALISÉ</p>
+                <div id="kodai-banner" style="margin-top: 2.5rem; background: var(--konoha-red); color: #fff; padding: 10px 25px; border-radius: 50px; font-weight: 800; display: none;">MODE KODAI ACTIVÉ</div>
+            </div>
+        </div>
+
+        <!-- HIERARCHIE -->
+        <div id="hierarchie" class="section">
+            <div class="glass-card">
+                <h2>Hiérarchie Médicale</h2>
+                <div class="admin-only" style="margin-bottom: 2.5rem; background: rgba(0,0,0,0.3); padding: 2rem; border-radius: 15px; border: 1px solid rgba(251,191,36,0.2);">
+                    <div style="display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 1rem;">
+                        <input type="text" id="h-nom" placeholder="Nom du Membre" style="margin-bottom: 0;">
+                        <select id="h-rank" style="margin-bottom: 0;"></select>
+                        <button class="btn-action" onclick="addHierarchy()">Affecter</button>
+                    </div>
+                </div>
+                <div id="hier-display" style="max-width: 900px; margin: 0 auto;"></div>
+            </div>
+        </div>
+
+        <!-- RECENSEMENT -->
+        <div id="recensement" class="section">
+            <div style="max-width: 800px; margin: 0 auto;">
+                <div class="glass-card" style="border-left: 8px solid var(--konoha-red);">
+                    <h1>Recensement Médical</h1>
+                </div>
+                <form id="rec-form" class="glass-card" onsubmit="handleFormSubmit(event, 'recensement')">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <input type="text" name="nom" placeholder="Nom Complet" required>
+                        <input type="number" name="age" placeholder="Âge" required>
+                    </div>
+                    <input type="date" name="date" required id="rec-date-input">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="multiselect-container">
+                            <div class="multiselect-header" onclick="toggleMultiselect(this)"><span>Nature Chakra</span> <i class="fa-solid fa-chevron-down"></i></div>
+                            <div class="multiselect-options">
+                                <label class="multiselect-option"><input type="checkbox" name="nature" value="Katon" onchange="updateHeader(this)"> Katon</label>
+                                <label class="multiselect-option"><input type="checkbox" name="nature" value="Suiton" onchange="updateHeader(this)"> Suiton</label>
+                                <label class="multiselect-option"><input type="checkbox" name="nature" value="Futon" onchange="updateHeader(this)"> Futon</label>
+                                <label class="multiselect-option"><input type="checkbox" name="nature" value="Doton" onchange="updateHeader(this)"> Doton</label>
+                                <label class="multiselect-option"><input type="checkbox" name="nature" value="Raiton" onchange="updateHeader(this)"> Raiton</label>
+                            </div>
+                        </div>
+                        <div class="multiselect-container">
+                            <div class="multiselect-header" onclick="toggleMultiselect(this)"><span>Kekkei Genkai</span> <i class="fa-solid fa-chevron-down"></i></div>
+                            <div class="multiselect-options">
+                                <label class="multiselect-option"><input type="checkbox" name="kg" value="Mukuton" onchange="updateHeader(this)"> Mukuton</label>
+                                <label class="multiselect-option"><input type="checkbox" name="kg" value="Kaminari" onchange="updateHeader(this)"> Kaminari</label>
+                                <label class="multiselect-option"><input type="checkbox" name="kg" value="Deiton" onchange="updateHeader(this)"> Deiton</label>
+                                <label class="multiselect-option"><input type="checkbox" name="kg" value="Teiton" onchange="updateHeader(this)"> Teiton</label>
+                                <label class="multiselect-option"><input type="checkbox" name="kg" value="Yoton (Lave)" onchange="updateHeader(this)"> Yoton (Lave)</label>
+                            </div>
+                        </div>
+                    </div>
+                    <select name="sang" id="rec-sang-select" required></select>
+                    <input type="file" id="rec-img" accept="image/*" multiple required>
+                    <textarea name="details" placeholder="Observations cliniques..." style="height: 150px;" required></textarea>
+                    <button type="submit" class="btn-action" style="width:100%;">Enregistrer le Dossier</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- BILAN DE SANTÉ GLOBAL -->
+        <div id="bilan" class="section">
+            <div class="glass-card">
+                <h1 style="font-size: 2.5rem; margin-bottom: 0.5rem;">Bilan de Santé Global</h1>
+                <p style="opacity:0.6; margin-bottom:2rem;">Analyse complète de l'état physique et du flux de chakra.</p>
+                
+                <div style="margin-bottom: 3rem; background: rgba(0,0,0,0.4); padding: 2.5rem; border-radius: 20px; border: 1px solid var(--konoha-accent);">
+                    <h3 style="margin-bottom: 1.5rem; color: var(--konoha-accent);">Nouvel Examen Clinique</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div style="grid-column: span 1;">
+                            <label style="display:block; margin-bottom:0.5rem; font-size:0.8rem; font-weight:bold;">Patient (Nom & Prénom) *</label>
+                            <input type="text" id="bilan-patient" placeholder="Entrez le nom..." style="margin-bottom:0;">
+                        </div>
+                        <div style="grid-column: span 1;">
+                            <label style="display:block; margin-bottom:0.5rem; font-size:0.8rem; font-weight:bold;">Niveau de Chakra Actuel *</label>
+                            <input type="text" id="bilan-chakra" placeholder="ex: Stable (80-100%)" style="margin-bottom:0;">
+                        </div>
+                        <div style="grid-column: span 2;">
+                            <label style="display:block; margin-bottom:0.5rem; font-size:0.8rem; font-weight:bold;">État des Tenketsu</label>
+                            <input type="text" id="bilan-tenketsu" placeholder="ex: Ouverts, Bloqués, Endommagés..." style="margin-bottom:0;">
+                        </div>
+                        <div style="grid-column: span 2;">
+                            <label style="display:block; margin-bottom:0.5rem; font-size:0.8rem; font-weight:bold;">Observations Médicales</label>
+                            <textarea id="bilan-soin" placeholder="Blessures internes, empoisonnements, etc..." style="height: 120px; margin-bottom:0;"></textarea>
+                        </div>
+                        <div style="grid-column: span 2;">
+                            <label style="display:block; margin-bottom:0.5rem; font-size:0.8rem; font-weight:bold;">Annexes Visuelles (Radio, Scanner)</label>
+                            <input type="file" id="bilan-file" accept="image/*" multiple style="margin-bottom:0;">
+                        </div>
+                        <button class="btn-action" style="grid-column: span 2; padding: 1.2rem;" onclick="saveBilan()">Transmettre le Bilan</button>
+                    </div>
+                </div>
+                <div id="bilan-list" style="display: grid; gap: 2rem;"></div>
+            </div>
+        </div>
+
+        <!-- DOCUMENTS -->
+        <div id="documents" class="section">
+            <div class="glass-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+                    <h2>Bibliothèque Médicale</h2>
+                    <button class="btn-action" style="font-size:0.7rem; background:rgba(255,255,255,0.05);" onclick="manageCategories()">Gérer les Catégories</button>
+                </div>
+                <div style="margin-bottom: 2.5rem; background: rgba(0,0,0,0.3); padding: 2rem; border-radius: 15px; border: 1px solid var(--konoha-red);">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <input type="text" id="doc-titre" placeholder="Titre de l'Ouvrage">
+                        <select id="doc-cat"></select>
+                        <textarea id="doc-desc" placeholder="Contenu..." style="grid-column: span 2; height: 150px;"></textarea>
+                        <input type="file" id="doc-file" accept="image/*" multiple style="grid-column: span 2;">
+                        <button class="btn-action" onclick="saveDocument()" style="grid-column: span 2;">Publier</button>
+                    </div>
+                </div>
+                <div id="doc-list"></div>
+            </div>
+        </div>
+
+        <!-- SANG -->
+        <div id="sang" class="section">
+            <div style="max-width: 800px; margin: 0 auto;">
+                <div id="sang-total-header" style="margin-bottom: 2rem;"></div>
+                
+                <div class="glass-card" style="padding: 2.5rem; border-top: 5px solid var(--konoha-accent);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+                        <h2 style="margin:0;">Terminal des Fluides</h2>
+                        <button class="btn-action" style="font-size:0.7rem; background:rgba(255,255,255,0.05);" onclick="manageSangTypes()">Gérer la structure</button>
+                    </div>
+                    <p style="opacity:0.6; margin-bottom:2rem;">Sélectionnez un groupe sanguin pour accéder au terminal de dépôt/retrait.</p>
+                    
+                    <select id="sang-focus-selector" onchange="renderSangFocus()" style="font-size: 1.2rem; padding: 1.5rem; margin-bottom: 2rem; border-color: var(--konoha-accent);">
+                        <option value="">-- Choisir un Groupe Sanguin --</option>
+                    </select>
+
+                    <div id="sang-focus-display">
+                        <div style="text-align:center; padding: 4rem; opacity:0.2; border: 2px dashed rgba(255,255,255,0.1); border-radius:20px;">
+                            <i class="fa-solid fa-droplet-slash" style="font-size:3rem; margin-bottom:1rem;"></i>
+                            <p>AUCUN GROUPE SÉLECTIONNÉ</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INVENTAIRE -->
+        <div id="inventaire" class="section">
+            <div class="glass-card">
+                <h2>Inventaire Logistique</h2>
+                <div style="margin-bottom: 2.5rem; background: rgba(0,0,0,0.3); padding: 2rem; border-radius: 15px; border: 1px solid var(--konoha-red);">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <input type="text" id="inv-nom" placeholder="Article">
+                        <input type="text" id="inv-util" placeholder="Utilité">
+                        <textarea id="inv-details" placeholder="Description technique..." style="grid-column: span 2;"></textarea>
+                        <input type="file" id="inv-file" accept="image/*" multiple style="grid-column: span 2;">
+                        <input type="number" id="inv-qty" placeholder="Quantité" value="1">
+                        <button class="btn-action" onclick="saveInventory()">Ajouter au Stock</button>
+                    </div>
+                </div>
+                <div class="doc-grid" id="inv-list"></div>
+            </div>
+        </div>
+
+        <!-- DATABASE -->
+        <div id="database" class="section">
+            <div class="glass-card">
+                <h2 style="color: var(--konoha-accent); margin-bottom: 2rem;">Archives Médicales Centrales</h2>
+                <input type="text" id="db-search" placeholder="Rechercher par nom, groupe ou chakra..." onkeyup="renderDb()" style="font-size: 1.2rem; padding: 1.3rem; border-radius: 15px; margin-bottom: 2rem;">
+                <div style="overflow-x: auto; border-radius: 15px; background: rgba(0,0,0,0.3);">
+                    <table>
+                        <thead>
+                            <tr><th>Photo</th><th>Shinobi</th><th>Date</th><th>Nature</th><th>Groupe</th><th style="text-align: center;">Détails</th></tr>
+                        </thead>
+                        <tbody id="db-list"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAT HRP -->
+        <div id="hrp" class="section">
+            <div class="glass-card" style="height: 70vh; display: flex; flex-direction: column;">
+                <h2>Canal HRP - Administration</h2>
+                <div id="hrp-chat-box" style="flex: 1; overflow-y: auto; background: rgba(0,0,0,0.4); border-radius: 15px; padding: 1.5rem; margin-bottom: 1.5rem; border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 1rem;"></div>
+                <div class="admin-only">
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="hrp-pseudo" placeholder="Pseudo" style="width: 150px; margin-bottom: 0;">
+                        <input type="text" id="hrp-msg" placeholder="Message..." style="flex: 1; margin-bottom: 0;" onkeydown="if(event.key==='Enter') sendHrp()">
+                        <button class="btn-action" onclick="sendHrp()"><i class="fa-solid fa-paper-plane"></i> Envoyer</button>
+                    </div>
+                </div>
+                <div id="hrp-denied" style="text-align: center; color: var(--konoha-red); padding: 2rem; display: none;">ACCÈS RÉSERVÉ AUX ADMINISTRATEURS KODAI.</div>
+            </div>
+        </div>
+
+        <!-- MODAL -->
+        <div id="global-modal" class="modal"><div class="modal-content"><i class="fa-solid fa-times close-modal" onclick="closeModal()"></i><div id="modal-body"></div></div></div>
+    </div>
+
+    <div id="toast">Système Actualisé.</div>
+
+    <script>
+        const ADMIN_PASS = "Kodai50K";
+        const DB_KEY = 'konoha_med_master_v210';
+        
+        let db = JSON.parse(localStorage.getItem(DB_KEY)) || {
+            recensement: [], documents: [], inventaire: [], hierarchie: {}, hrp_chat: [], bilans: [],
+            sang: [{type:'A+', qty:10}, {type:'A-', qty:10}, {type:'B+', qty:10}, {type:'B-', qty:10}, {type:'AB+', qty:10}, {type:'AB-', qty:10}, {type:'O+', qty:10}, {type:'O-', qty:10}],
+            ranks: [{id:"Direction", class:""}, {id:"Médecins-Chefs", class:"rank-purple"}, {id:"Spécialistes", class:"rank-blue"}, {id:"Médecins Confirmés", class:"rank-navy"}, {id:"Praticiens", class:"rank-green"}, {id:"Apprentis", class:"rank-dgreen"}, {id:"Stagiaires", class:"rank-brown"}],
+            categories: ["Les plantes du pays du feu", "Notions de base", "Premiers soins", "Cours apprenti médecin", "Cours médecin", "Cours médecin confirmé", "Médecine traditionnel", "Soins de base"]
+        };
+        if(!db.categories) db.categories = ["Les plantes du pays du feu", "Notions de base", "Premiers soins", "Cours apprenti médecin", "Cours médecin", "Cours médecin confirmé", "Médecine traditionnel", "Soins de base"];
+        let isAdmin = false;
+
+        function notify(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); }
+        function save() { 
+            localStorage.setItem(DB_KEY, JSON.stringify(db)); 
+            render(); 
+        }
+        function val(id) { return document.getElementById(id).value; }
+
+        function handleAuth() {
+            if(isAdmin) { isAdmin = false; notify("DÉCONNEXION."); }
+            else { if(prompt("CODE KODAI :") === ADMIN_PASS) { isAdmin = true; notify("ACCÈS KODAI CONFIRMÉ."); } }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.querySelectorAll('.admin-only').forEach(el => el.style.display = isAdmin ? 'block' : 'none');
+            const denied = document.getElementById('hrp-denied'); if(denied) denied.style.display = isAdmin ? 'none' : 'block';
+            document.getElementById('kodai-banner').style.display = isAdmin ? 'block' : 'none';
+            document.getElementById('auth-text').textContent = isAdmin ? "Déconnexion" : "Administration";
+            const sel = document.getElementById('h-rank'); if(sel) sel.innerHTML = db.ranks.map(r => `<option value="${r.id}">${r.id}</option>`).join('');
+            const sSel = document.getElementById('rec-sang-select'); if(sSel) sSel.innerHTML = db.sang.map(s => `<option value="${s.type}">${s.type}</option>`).join('');
+            const cSel = document.getElementById('doc-cat'); 
+            if(cSel) {
+                let catHtml = db.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+                if(db.categories.length === 0) catHtml = `<option value="Général">Général (Défaut)</option>`;
+                cSel.innerHTML = catHtml;
+            }
+            render();
+        }
+
+        function saveBilan() {
+            const patient = val('bilan-patient'), chakra = val('bilan-chakra'), tenketsu = val('bilan-tenketsu'), soin = val('bilan-soin');
+            if(!patient || !soin || !chakra) return alert("Champs obligatoires (*) manquants.");
+            let files = document.getElementById('bilan-file').files;
+            let data = { patient, chakra, tenketsu, soin, date: new Date().toLocaleDateString('fr-FR'), imgs: [] };
+            const finalize = () => { db.bilans.unshift(data); save(); notify("BILAN TRANSMIS."); document.getElementById('bilan-soin').value = ""; document.getElementById('bilan-chakra').value = ""; document.getElementById('bilan-tenketsu').value = ""; };
+            if(files.length > 0) { let loaded = 0; for(let f of files) { let r = new FileReader(); r.onloadend = () => { data.imgs.push(r.result); loaded++; if(loaded === files.length) finalize(); }; r.readAsDataURL(f); } } else finalize();
+        }
+
+        function toggleMultiselect(el) { el.nextElementSibling.classList.toggle('active'); }
+        function updateHeader(cb) {
+            const container = cb.closest('.multiselect-container');
+            const checked = Array.from(container.querySelectorAll('input:checked')).map(i => i.value);
+            container.querySelector('.multiselect-header span').textContent = checked.length > 0 ? checked.join(', ') : "Sélectionner...";
+        }
+
+        function handleFormSubmit(e, type) {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            const data = Object.fromEntries(fd.entries());
+            if(type === 'recensement') {
+                data.nature = fd.getAll('nature').join(', ');
+                data.kg = fd.getAll('kg').join(', ');
+                let files = document.getElementById('rec-img').files;
+                data.imgs = [];
+                const finalize = () => { db[type].push(data); save(); notify("DOSSIER CRÉÉ."); e.target.reset(); };
+                if(files.length > 0) {
+                    let loaded = 0;
+                    for(let f of files) {
+                        let r = new FileReader();
+                        r.onloadend = () => { data.imgs.push(r.result); loaded++; if(loaded === files.length) finalize(); };
+                        r.readAsDataURL(f);
+                    }
+                } else finalize();
+            }
+        }
+
+        function addHierarchy() {
+            const name = val('h-nom'), rank = val('h-rank'); if(!name) return;
+            if(!db.hierarchie[rank]) db.hierarchie[rank] = [];
+            db.hierarchie[rank].push(name); save(); document.getElementById('h-nom').value = "";
+        }
+
+        function manageRanks() {
+            let html = `<h2>Gérer les Divisions</h2><div style="display:flex; gap:10px; margin-bottom:1.5rem;"><input type="text" id="new-rank-name" placeholder="Nom Division"><button class="btn-action" onclick="addRank()">Ajouter</button></div>`;
+            html += db.ranks.map((r, i) => `<div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; background:rgba(255,255,255,0.05); padding:10px; border-radius:8px;"><input type="text" value="${r.id}" onchange="renameRank(${i}, this.value)" style="margin-bottom:0; flex:1;"><i class="fa-solid fa-trash" style="color:var(--konoha-red); cursor:pointer;" onclick="deleteRank(${i})"></i></div>`).join('');
+            openModal(html);
+        }
+        function addRank() { const name = val('new-rank-name'); if(!name) return; db.ranks.push({ id: name, class: "" }); save(); manageRanks(); updateUI(); }
+        function renameRank(i, name) { const oldId = db.ranks[i].id; db.ranks[i].id = name; if(db.hierarchie[oldId]) { db.hierarchie[name] = db.hierarchie[oldId]; delete db.hierarchie[oldId]; } save(); updateUI(); }
+        function deleteRank(i) { if(confirm(`Supprimer ?`)) { delete db.hierarchie[db.ranks[i].id]; db.ranks.splice(i, 1); save(); manageRanks(); updateUI(); } }
+
+        function manageCategories() {
+            let html = `<h2>Gérer les Catégories</h2><div style="display:flex; gap:10px; margin-bottom:1.5rem;"><input type="text" id="new-cat-name" placeholder="Nom Catégorie"><button class="btn-action" onclick="addCategory()">Ajouter</button></div>`;
+            html += db.categories.map((c, i) => `<div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; background:rgba(255,255,255,0.05); padding:10px; border-radius:8px;"><input type="text" value="${c}" onchange="renameCategory(${i}, this.value)" style="margin-bottom:0; flex:1;"><i class="fa-solid fa-trash" style="color:var(--konoha-red); cursor:pointer;" onclick="deleteCategory(${i})"></i></div>`).join('');
+            openModal(html);
+        }
+        function addCategory() { const name = val('new-cat-name'); if(!name) return; db.categories.push(name); save(); manageCategories(); updateUI(); }
+        function renameCategory(i, name) { const oldName = db.categories[i]; db.categories[i] = name; db.documents.forEach(d => { if(d.cat === oldName) d.cat = name; }); save(); updateUI(); }
+        function deleteCategory(i) { if(confirm(`Supprimer la catégorie ? Les documents seront conservés mais sans catégorie.`)) { db.categories.splice(i, 1); save(); manageCategories(); updateUI(); } }
+
+        function renderSangFocus() {
+            const type = document.getElementById('sang-focus-selector').value;
+            const display = document.getElementById('sang-focus-display');
+            if(!type) {
+                display.innerHTML = `<div style="text-align:center; padding: 4rem; opacity:0.2; border: 2px dashed rgba(255,255,255,0.1); border-radius:20px;"><i class="fa-solid fa-droplet-slash" style="font-size:3rem; margin-bottom:1rem;"></i><p>AUCUN GROUPE SÉLECTIONNÉ</p></div>`;
+                return;
+            }
+            const idx = db.sang.findIndex(s => s.type === type);
+            const s = db.sang[idx];
+            display.innerHTML = `
+                <div style="background: rgba(239, 68, 68, 0.05); padding: 2rem; border-radius: 15px; border: 1px solid var(--konoha-red);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+                        <div style="font-size:3rem; font-weight:800; color:var(--konoha-accent);">${s.type}</div>
+                        <div style="font-size:2rem; font-weight:700;">${s.qty} L</div>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem;">
+                        <input type="number" id="focus-qty-input" placeholder="Volume en Litres" step="0.1" style="grid-column: span 2; font-size:1.2rem; margin-bottom:0;">
+                        <button class="btn-action" onclick="modifySangFromFocus(${idx}, 1)" style="padding:1.2rem;">DÉPÔT (+)</button>
+                        <button class="btn-action red" onclick="modifySangFromFocus(${idx}, -1)" style="padding:1.2rem; background:#450a0a; border:1px solid var(--konoha-red);">RETRAIT (-)</button>
+                        <button class="btn-action" style="grid-column: span 2; background:rgba(255,255,255,0.05); font-size:0.8rem; margin-top:1rem;" onclick="viewSangDossier('${s.type}')">Voir les Shinobis (${s.type})</button>
+                    </div>
+                </div>`;
+        }
+
+        function modifySangFromFocus(idx, dir) {
+            const input = document.getElementById('focus-qty-input');
+            const qty = parseFloat(input.value);
+            if(isNaN(qty) || qty <= 0) return notify("Quantité invalide");
+            if(dir === -1 && db.sang[idx].qty < qty) return notify("Stock insuffisant");
+            db.sang[idx].qty = Math.round((db.sang[idx].qty + (qty * dir)) * 10) / 10;
+            save(); notify("Mise à jour Réussie");
+            renderSangFocus();
+        }
+
+        function manageSangTypes() {
+            let html = `<h2>Structure de la Banque</h2><div style="display:flex; gap:10px; margin-bottom:1.5rem;"><input type="text" id="new-sang-type" placeholder="Nouveau Type"><button class="btn-action" onclick="addSangType()">Ajouter</button></div>`;
+            html += db.sang.map((s, i) => `<div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; background:rgba(255,255,255,0.05); padding:10px; border-radius:8px;"><input type="text" value="${s.type}" onchange="db.sang[${i}].type=this.value;save();" style="margin-bottom:0; flex:1;"><i class="fa-solid fa-trash" style="color:var(--konoha-red); cursor:pointer;" onclick="db.sang.splice(${i},1);save();manageSangTypes();updateUI();"></i></div>`).join('');
+            openModal(html);
+        }
+        function addSangType() { const t = val('new-sang-type'); if(!t) return; db.sang.push({type:t, qty:0}); save(); manageSangTypes(); updateUI(); }
+
+        function saveInventory() {
+            let files = document.getElementById('inv-file').files, data = { nom: val('inv-nom'), util: val('inv-util'), details: val('inv-details'), qty: parseInt(val('inv-qty')), imgs: [] };
+            const finalize = () => { db.inventaire.push(data); save(); notify("Ajouté."); };
+            if(files.length > 0) { let loaded = 0; for(let f of files) { let r = new FileReader(); r.onloadend = () => { data.imgs.push(r.result); loaded++; if(loaded === files.length) finalize(); }; r.readAsDataURL(f); } } else finalize();
+        }
+
+        function saveDocument() {
+            let files = document.getElementById('doc-file').files, data = { titre: val('doc-titre'), cat: val('doc-cat'), desc: val('doc-desc'), imgs: [] };
+            const finalize = () => { db.documents.push(data); save(); notify("Publié."); };
+            if(files.length > 0) { let loaded = 0; for(let f of files) { let r = new FileReader(); r.onloadend = () => { data.imgs.push(r.result); loaded++; if(loaded === files.length) finalize(); }; r.readAsDataURL(f); } } else finalize();
+        }
+
+        function sendHrp() {
+            const pseudo = val('hrp-pseudo') || "Anonyme", text = val('hrp-msg'); if(!text) return;
+            db.hrp_chat.push({ pseudo, text, date: new Date().toLocaleTimeString() });
+            document.getElementById('hrp-msg').value = ""; save();
+        }
+
+        // ÉDITION
+        function editRecensement(i) {
+            let r = db.recensement[i];
+            let html = `<h2>Éditer Admission : ${r.nom}</h2>
+            <div style="display:grid; gap:1rem;">
+                <input type="text" id="edit-rec-nom" value="${r.nom}" placeholder="Nom">
+                <input type="number" id="edit-rec-age" value="${r.age}" placeholder="Âge">
+                <input type="text" id="edit-rec-nature" value="${r.nature}" placeholder="Nature Chakra">
+                <input type="text" id="edit-rec-kg" value="${r.kg}" placeholder="K.G.">
+                <select id="edit-rec-sang">${db.sang.map(s => `<option value="${s.type}" ${s.type === r.sang ? 'selected' : ''}>${s.type}</option>`).join('')}</select>
+                <textarea id="edit-rec-details" style="height:150px;">${r.details}</textarea>
+                <button class="btn-action" onclick="saveEditRec(${i})">Enregistrer les Modifications</button>
+            </div>`;
+            openModal(html);
+        }
+        function saveEditRec(i) {
+            db.recensement[i].nom = val('edit-rec-nom');
+            db.recensement[i].age = val('edit-rec-age');
+            db.recensement[i].nature = val('edit-rec-nature');
+            db.recensement[i].kg = val('edit-rec-kg');
+            db.recensement[i].sang = val('edit-rec-sang');
+            db.recensement[i].details = val('edit-rec-details');
+            save(); closeModal(); notify("Dossier Mis à Jour.");
+        }
+
+        function editBilan(i) {
+            let b = db.bilans[i];
+            let html = `<h2>Éditer Bilan de Santé</h2>
+            <div style="display:grid; gap:1rem;">
+                <input type="text" id="edit-bilan-patient" value="${b.patient}" placeholder="Patient">
+                <input type="text" id="edit-bilan-chakra" value="${b.chakra}" placeholder="Chakra">
+                <input type="text" id="edit-bilan-tenketsu" value="${b.tenketsu}" placeholder="Tenketsu">
+                <textarea id="edit-bilan-soin" style="height:150px;">${b.soin}</textarea>
+                <button class="btn-action" onclick="saveEditBilan(${i})">Mettre à jour le Bilan</button>
+            </div>`;
+            openModal(html);
+        }
+        function saveEditBilan(i) {
+            db.bilans[i].patient = val('edit-bilan-patient');
+            db.bilans[i].chakra = val('edit-bilan-chakra');
+            db.bilans[i].tenketsu = val('edit-bilan-tenketsu');
+            db.bilans[i].soin = val('edit-bilan-soin');
+            save(); closeModal(); notify("Bilan Mis à Jour.");
+        }
+
+        function editInventory(i) {
+            let o = db.inventaire[i];
+            let html = `<h2>Éditer Article : ${o.nom}</h2>
+            <div style="display:grid; gap:1rem;">
+                <input type="text" id="edit-inv-nom" value="${o.nom}" placeholder="Nom">
+                <input type="number" id="edit-inv-qty" value="${o.qty}" placeholder="Stock">
+                <input type="text" id="edit-inv-util" value="${o.util}" placeholder="Utilité">
+                <textarea id="edit-inv-details" style="height:100px;">${o.details}</textarea>
+                <button class="btn-action" onclick="saveEditInv(${i})">Sauvegarder</button>
+            </div>`;
+            openModal(html);
+        }
+        function saveEditInv(i) {
+            db.inventaire[i].nom = val('edit-inv-nom');
+            db.inventaire[i].qty = val('edit-inv-qty');
+            db.inventaire[i].util = val('edit-inv-util');
+            db.inventaire[i].details = val('edit-inv-details');
+            save(); closeModal(); notify("Stock Mis à Jour.");
+        }
+
+        function render() {
+            // Hiérarchie
+            document.getElementById('hier-display').innerHTML = (isAdmin ? `<div style="text-align:right;"><button class="btn-action" style="margin-bottom:1.5rem; font-size:0.7rem;" onclick="manageRanks()">Gérer Divisions</button></div>` : '') + 
+                db.ranks.map(r => `<div class="rank-container"><div class="rank-header">${r.id}</div><div class="rank-content">${(db.hierarchie[r.id] || []).map((m, i) => `<div class="rank-member">${m}${isAdmin ? `<div class="delete-member" onclick="db.hierarchie['${r.id}'].splice(${i},1);save()">x</div>` : ''}</div>`).join('') || '<span style="opacity:0.2;">Vacant</span>'}</div></div>`).join('');
+
+            // Bilans
+            document.getElementById('bilan-list').innerHTML = db.bilans.map((b, i) => `
+                <div class="glass-card" style="border-left: 6px solid var(--konoha-accent); padding:2rem; background:rgba(0,0,0,0.3);">
+                    <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:1.5rem;">
+                        <div>
+                            <strong style="color:var(--konoha-accent); font-size:1.4rem;">${b.patient}</strong>
+                            <div style="opacity:0.5; font-size:0.8rem; margin-top:5px;">EXAMEN DU ${b.date}</div>
+                        </div>
+                        <div style="display:flex; gap:15px;">
+                            ${isAdmin ? `<i class="fa-solid fa-pen" style="cursor:pointer; opacity:0.3;" onclick="editBilan(${i})"></i>` : ''}
+                            ${isAdmin ? `<i class="fa-solid fa-trash" style="cursor:pointer; opacity:0.3; color:var(--konoha-red);" onclick="if(confirm('Supprimer ce bilan ?')){db.bilans.splice(${i},1);save();}"></i>` : ''}
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.5rem;">
+                        <div style="background:rgba(255,255,255,0.05); padding:1rem; border-radius:10px;">
+                            <span style="display:block; font-size:0.7rem; color:var(--konoha-red); font-weight:800; text-transform:uppercase; margin-bottom:5px;">Flux de Chakra</span>
+                            <span style="font-weight:600;">${b.chakra}</span>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.05); padding:1rem; border-radius:10px;">
+                            <span style="display:block; font-size:0.7rem; color:var(--konoha-red); font-weight:800; text-transform:uppercase; margin-bottom:5px;">État des Tenketsu</span>
+                            <span style="font-weight:600;">${b.tenketsu || 'Non spécifié'}</span>
+                        </div>
+                    </div>
+                    <div style="background:rgba(0,0,0,0.2); padding:1.5rem; border-radius:15px; margin-bottom:1.5rem;">
+                        <span style="display:block; font-size:0.7rem; color:var(--text-muted); font-weight:800; text-transform:uppercase; margin-bottom:10px;">Observations Médicales</span>
+                        <div style="white-space:pre-wrap; line-height:1.6;">${b.soin}</div>
+                    </div>
+                    <div style="display:flex; gap:15px; overflow-x:auto; padding-bottom:10px;">
+                        ${(b.imgs || []).map(img => `<img src="${img}" style="height:100px; border-radius:10px; border:2px solid var(--border-color); cursor:pointer; transition:var(--transition);" onclick="openModal('<img src=\\'${img}\\' style=\\'width:100%\\'>')">`).join('')}
+                    </div>
+                </div>`).join('') || '<div style="text-align:center; padding:5rem; opacity:0.2;">AUCUN BILAN DE SANTÉ GLOBAL ARCHIVÉ.</div>';
+
+            // Sang
+            let totalS = db.sang.reduce((a, s) => a + parseFloat(s.qty || 0), 0);
+            totalS = Math.round(totalS * 10) / 10;
+            
+            let sangBreakdown = `<div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin-top:2.5rem;">` + 
+                db.sang.map(s => `
+                    <div style="background:rgba(0,0,0,0.3); padding:12px; border-radius:12px; border:1px solid ${s.qty < 2 ? 'var(--konoha-red)' : 'rgba(255,255,255,0.1)'};">
+                        <div style="font-size:0.65rem; color:var(--konoha-red); font-weight:900; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">${s.type}</div>
+                        <div style="font-size:1.4rem; font-weight:700; font-family:'Oswald', sans-serif; color:${s.qty < 2 ? 'var(--konoha-red)' : 'var(--konoha-accent)'}">${s.qty}<span style="font-size:0.7rem; margin-left:2px; opacity:0.6;">L</span></div>
+                        ${s.qty < 2 ? `<div style="font-size:0.5rem; color:var(--konoha-red); font-weight:800; margin-top:3px; animation: blink 1s infinite;">CRITIQUE</div>` : ''}
+                    </div>
+                `).join('') + `</div>`;
+
+            document.getElementById('sang-total-header').innerHTML = `
+                <div class="glass-card" style="text-align:center; border:3px solid var(--konoha-red); background:rgba(239,68,68,0.08); padding:3rem 2rem;">
+                    <h3 style="color:var(--text-muted); font-size:1.1rem; letter-spacing:6px; margin-bottom:1rem;">RÉSERVE GLOBALE D'URGENCE</h3>
+                    <div style="font-size:6rem; font-family:'Oswald', sans-serif; color:var(--konoha-accent); line-height:1;">${totalS} <span style="font-size:1.5rem; color:var(--konoha-red);">LITRES</span></div>
+                    ${sangBreakdown}
+                </div>`;
+            
+            const sSel = document.getElementById('sang-focus-selector');
+            const currentVal = sSel.value;
+            sSel.innerHTML = `<option value="">-- Choisir un Groupe Sanguin --</option>` + db.sang.map(s => `<option value="${s.type}" ${s.type === currentVal ? 'selected' : ''}>${s.type} (${s.qty} L)</option>`).join('');
+
+            // Inventaire
+            document.getElementById('inv-list').innerHTML = db.inventaire.map((obj, i) => `
+                <div class="doc-item">
+                    ${obj.imgs && obj.imgs.length > 0 ? `<img src="${obj.imgs[0]}" class="doc-img" onclick="viewInvDetails(${i})">` : `<div class="doc-img" onclick="viewInvDetails(${i})"></div>`}
+                    <div class="doc-info" onclick="viewInvDetails(${i})">
+                        <h3>${obj.nom}</h3>
+                        <p style="color:var(--konoha-red); font-weight:bold;">Stock: ${obj.qty}</p>
+                    </div>
+                    <div style="padding:10px; display:flex; gap:10px; justify-content:center; border-top:1px solid rgba(255,255,255,0.05);">
+                        <i class="fa-solid fa-pen" style="cursor:pointer; opacity:0.5;" onclick="editInventory(${i})"></i>
+                        <i class="fa-solid fa-trash" style="cursor:pointer; opacity:0.3; color:var(--konoha-red);" onclick="if(confirm('Supprimer ?')){db.inventaire.splice(${i},1);save();}"></i>
+                    </div>
+                </div>`).join('');
+            
+            // Bibliothèque
+            const cats = db.categories;
+            let libHtml = cats.map(cat => `<div style="margin-top:2rem;"><h3 style="color:var(--konoha-accent); border-left:5px solid var(--konoha-red); padding-left:15px; margin-bottom:1rem;">${cat}</h3><div class="doc-grid">${db.documents.filter(d => d.cat === cat).map((d) => `<div class="doc-item" onclick="viewDoc(${db.documents.indexOf(d)})">${d.imgs && d.imgs.length > 0 ? `<img src="${d.imgs[0]}" class="doc-img">` : `<div class="doc-img"></div>`}<div class="doc-info"><h3>${d.titre}</h3> <i class="fa-solid fa-trash" style="color:var(--konoha-red); margin-top:10px; cursor:pointer; opacity:0.3;" onclick="event.stopPropagation(); if(confirm('Supprimer ?')){db.documents.splice(${db.documents.indexOf(d)},1);save();}"></i></div></div>`).join('') || '<p style="opacity:0.2; margin-left:15px;">Aucun ouvrage.</p>'}</div></div>`).join('');
+            
+            // Documents sans catégorie ou dont la catégorie a été supprimée
+            const otherDocs = db.documents.filter(d => !cats.includes(d.cat));
+            if(otherDocs.length > 0) {
+                libHtml += `<div style="margin-top:3rem; border-top:1px dashed rgba(255,255,255,0.1); padding-top:2rem;"><h3 style="color:var(--text-muted); font-style:italic; margin-bottom:1rem;">Autres / Non classés</h3><div class="doc-grid">${otherDocs.map((d) => `<div class="doc-item" onclick="viewDoc(${db.documents.indexOf(d)})">${d.imgs && d.imgs.length > 0 ? `<img src="${d.imgs[0]}" class="doc-img">` : `<div class="doc-img"></div>`}<div class="doc-info"><h3>${d.titre}</h3> <i class="fa-solid fa-trash" style="color:var(--konoha-red); margin-top:10px; cursor:pointer; opacity:0.3;" onclick="event.stopPropagation(); if(confirm('Supprimer ?')){db.documents.splice(${db.documents.indexOf(d)},1);save();}"></i></div></div>`).join('')}</div></div>`;
+            }
+            
+            if(db.documents.length === 0 && cats.length === 0) libHtml = '<div style="text-align:center; padding:5rem; opacity:0.2;">BIBLIOTHÈQUE VIDE.</div>';
+            document.getElementById('doc-list').innerHTML = libHtml;
+            
+            // Chat
+            document.getElementById('hrp-chat-box').innerHTML = db.hrp_chat.map((m, i) => `<div style="background: rgba(255,255,255,0.05); padding: 1rem; border-radius: 12px; border-left: 4px solid var(--konoha-red); position: relative;"><div style="display:flex; justify-content:space-between;"><strong style="color:var(--konoha-accent);">${m.pseudo}</strong><small style="opacity:0.4;">${m.date}</small></div><div style="font-size:0.9rem; margin-top:5px;">${m.text}</div>${isAdmin ? `<i class="fa-solid fa-trash" style="position:absolute; top:10px; right:10px; cursor:pointer; opacity:0.2;" onclick="db.hrp_chat.splice(${i},1);save()"></i>` : ''}</div>`).join('') || '<div style="text-align:center; opacity:0.2; margin:auto;">CANAL VIDE.</div>';
+            const box = document.getElementById('hrp-chat-box'); box.scrollTop = box.scrollHeight;
+            
+            if(document.getElementById('database').classList.contains('active')) renderDb();
+        }
+
+        function renderDb() {
+            const q = val('db-search').toLowerCase(); 
+            const filtered = db.recensement.filter(r => r.nom.toLowerCase().includes(q) || r.sang.toLowerCase().includes(q));
+            document.getElementById('db-list').innerHTML = filtered.map(r => {
+                const realIdx = db.recensement.indexOf(r);
+                return `<tr style="cursor: pointer;">
+                    <td onclick="viewArchive(${realIdx})"><img src="${(r.imgs && r.imgs[0]) || ''}" style="width:50px;height:50px;border-radius:10px;object-fit:cover; border:1px solid var(--konoha-red);"></td>
+                    <td onclick="viewArchive(${realIdx})"><strong style="color:var(--konoha-accent);">${r.nom}</strong></td>
+                    <td onclick="viewArchive(${realIdx})" style="opacity:0.6;">${r.date}</td>
+                    <td onclick="viewArchive(${realIdx})"><span style="background:rgba(239,68,68,0.1); padding:5px 12px; border-radius:20px; font-size:0.8rem; color:var(--konoha-red); border:1px solid var(--konoha-red);">${r.nature}</span></td>
+                    <td onclick="viewArchive(${realIdx})"><strong>${r.sang}</strong></td>
+                    <td style="text-align: center;">
+                        <div style="display:flex; gap:10px; justify-content:center;">
+                            <i class="fa-solid fa-file-medical" style="color:var(--konoha-accent); font-size:1.2rem;" onclick="viewArchive(${realIdx})"></i>
+                            ${isAdmin ? `<i class="fa-solid fa-pen" style="color:var(--text-muted); font-size:1rem;" onclick="editRecensement(${realIdx})"></i>` : ''}
+                            ${isAdmin ? `<i class="fa-solid fa-trash" style="color:var(--konoha-red); font-size:1rem;" onclick="if(confirm('Supprimer ce dossier ?')){db.recensement.splice(${realIdx},1);save();renderDb();}"></i>` : ''}
+                        </div>
+                    </td>
+                </tr>`}).join('');
+        }
+
+        function viewArchive(i) {
+            let r = db.recensement[i];
+            if(!r) return;
+            const patientBilans = db.bilans.filter(b => b.patient === r.nom);
+            
+            openModal(`<h1>Fiche Patient : ${r.nom}</h1>
+            <div style="display:flex; gap:2rem; margin-bottom:2rem; flex-wrap:wrap;">
+                <div style="flex:1; min-width:300px;">
+                    <div style="background:rgba(255,255,255,0.05); padding:1.5rem; border-radius:15px; border-left:5px solid var(--konoha-accent);">
+                        <p style="margin-bottom:10px;"><strong style="color:var(--konoha-red);">ÂGE :</strong> ${r.age} ans</p>
+                        <p style="margin-bottom:10px;"><strong style="color:var(--konoha-red);">SANG :</strong> ${r.sang}</p>
+                        <p style="margin-bottom:10px;"><strong style="color:var(--konoha-red);">NATURE :</strong> ${r.nature}</p>
+                        <p><strong style="color:var(--konoha-red);">KG :</strong> ${r.kg}</p>
+                    </div>
+                </div>
+                <div style="flex:1; min-width:200px;">
+                    ${(r.imgs || []).map(img => `<img src="${img}" style="width:100%; border-radius:15px; margin-bottom:10px; border:2px solid var(--border-color);">`).join('')}
+                </div>
+            </div>
+            
+            <h3 style="margin-bottom:1.5rem; border-bottom:1px solid var(--border-color); padding-bottom:10px; color:var(--konoha-accent);">Historique des Bilans de Santé</h3>
+            <div style="display:grid; gap:1rem; margin-bottom:2rem;">
+                ${patientBilans.length > 0 ? patientBilans.map(b => `
+                    <div style="background:rgba(0,0,0,0.2); padding:1.2rem; border-radius:12px; border:1px solid rgba(255,255,255,0.05);">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                            <span style="font-weight:bold; color:var(--konoha-red);">${b.date}</span>
+                            <span style="font-size:0.8rem; opacity:0.6;">Chakra: ${b.chakra}</span>
+                        </div>
+                        <div style="font-size:0.9rem; font-style:italic; opacity:0.8;">${b.soin.substring(0, 100)}${b.soin.length > 100 ? '...' : ''}</div>
+                    </div>
+                `).join('') : '<p style="opacity:0.3; font-style:italic;">Aucun bilan enregistré pour ce patient.</p>'}
+            </div>
+
+            <h3 style="margin-bottom:1rem; border-bottom:1px solid var(--border-color); padding-bottom:5px;">Antécédents & Observations (Recensement)</h3>
+            <div style="white-space:pre-wrap; background:rgba(0,0,0,0.3); padding:2rem; border-radius:15px; font-family:'Georgia', serif; font-size:1.1rem; line-height:1.6; border:1px solid rgba(255,255,255,0.05);">${r.details}</div>`);
+        }
+        function viewDoc(i) { let d = db.documents[i]; openModal(`<h1>${d.titre}</h1><p style="color:var(--konoha-accent); font-weight:bold;">${d.cat}</p><div style="white-space: pre-wrap; background:rgba(0,0,0,0.3); padding:2rem; border-radius:15px; margin:1.5rem 0;">${d.desc}</div><div style="display:grid; grid-template-columns:1fr; gap:1rem;">${(d.imgs || []).map(img => `<img src="${img}" style="width:100%; border-radius:10px;">`).join('')}</div>`); }
+        function viewInvDetails(i) { let o = db.inventaire[i]; openModal(`<h1>${o.nom}</h1><p style="color:var(--konoha-red); font-weight:bold;">STOCK : ${o.qty}</p><div style="margin:1rem 0; background:rgba(0,0,0,0.3); padding:1.5rem; border-radius:10px;"><p><strong>UTILITÉ :</strong> ${o.util}</p><p style="margin-top:10px;">${o.details || ''}</p></div><div style="display:grid; grid-template-columns:1fr; gap:1rem;">${(o.imgs || []).map(img => `<img src="${img}" style="width:100%; border-radius:10px;">`).join('')}</div>`); }
+        function viewSangDossier(type) { const list = db.recensement.filter(r => r.sang === type); let html = `<h1>Dossier Groupe ${type}</h1><div style="display:grid; gap:10px; margin-top:1.5rem;">${list.length > 0 ? list.map(r => `<div style="display:flex; align-items:center; gap:15px; background:rgba(255,255,255,0.05); padding:1rem; border-radius:12px;"><img src="${(r.imgs && r.imgs[0]) || ''}" style="width:50px; height:50px; border-radius:50%; object-fit:cover;"><div style="flex:1;"><strong>${r.nom}</strong></div><button class="btn-action" style="font-size:0.7rem;" onclick="viewArchive(${db.recensement.indexOf(r)})">Fiche</button></div>`).join('') : '<p style="opacity:0.3; text-align:center;">Aucun shinobi répertorié.</p>'}</div>`; openModal(html); }
+
+        function showSection(id, el) { 
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active')); 
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active')); 
+            document.getElementById(id).classList.add('active'); 
+            el.classList.add('active'); 
+            render(); 
+        }
+        function openModal(h) { document.getElementById('modal-body').innerHTML = h; document.getElementById('global-modal').classList.add('active'); }
+        function closeModal() { document.getElementById('global-modal').classList.remove('active'); }
+
+        window.onload = () => {
+            updateUI();
+            document.addEventListener('mousemove', (e) => {
+                const x = (e.clientX / window.innerWidth) * 100;
+                const y = (e.clientY / window.innerHeight) * 100;
+                document.documentElement.style.setProperty('--mouse-x', `${x}%`);
+                document.documentElement.style.setProperty('--mouse-y', `${y}%`);
+            });
+        };
+    </script>
+</body>
+</html>
